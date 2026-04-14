@@ -1,0 +1,85 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+\usepackage{hyperref}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{enumitem}
+
+% Definición de colores corporativos
+\definecolor{primary}{RGB}{0, 77, 128}
+\definecolor{darkgray}{RGB}{64, 64, 64}
+\definecolor{codebg}{RGB}{245, 248, 250}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{lightgray},
+    keywordstyle=\color{blue}\bfseries,
+    stringstyle=\color{teal},
+    commentstyle=\color{gray}\itshape
+}
+
+% Formato de los títulos
+\titleformat{\section}{\Large\bfseries\color{primary}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{primary!80}}{\thesubsection}{1em}{}
+
+\title{
+    \vspace{2cm}
+    \Huge \textbf{Reporte Técnico de Encriptación} \\
+    \vspace{0.5cm}
+    \Large \textit{Cifrado de Base de Datos en Aplicación E-commerce (Next.js)}
+}
+\author{Equipo de Desarrollo y Seguridad}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\newpage
+
+\tableofcontents
+\newpage
+
+\section{Objetivo}
+El presente reporte técnico certifica y documenta la correcta aplicación de algoritmos criptográficos a la capa de persistencia (Base de Datos) del sistema E-commerce. El objetivo principal es garantizar que datos de Identificación Personal (PII) o información confidencial se almacenen de manera ilegible en la base relacional PostgreSQL, protegiendo esta información ante posibles fugas de datos y asegurando el descifrado fluido para el correcto funcionamiento de la interfaz de usuario.
+
+\section{Tecnología y Estándar Criptográfico Aplicado}
+Para cumplir con los últimos preceptos de seguridad moderna, se descartaron alternativas obsoletas (como DES o AES-ECB) a favor de la librería criptográfica nativa de Node.js mediante el algoritmo **AES-256-GCM** (\textit{Advanced Encryption Standard en modo Galois/Counter}).
+
+AES-GCM es un algoritmo de cifrado autenticado de doble vía (simétrico). Esto asegura dos propiedades fundamentales:
+\begin{enumerate}
+    \item \textbf{Confidencialidad:} La información se vuelve ilegible mediante una clave paramétrica de 256-bits resguardada a nivel de variables de entorno del servidor (\texttt{.env}).
+    \item \textbf{Integridad (\textit{AuthTag}):} El algoritmo emite una firma que permite al sistema detectar si un intruso manipula directamente la base de datos, rechazando el proceso de descifrado preventivamente.
+\end{enumerate}
+
+Para evitar ataques por diccionarios, la implementación inyecta un \textit{Vector de Inicialización (IV)} aleatorio de 16-bytes diferente por cada petición, por lo que insertar la misma contraseña dos veces produce dos hashes completamente distintos en la consola SQL.
+
+\section{Evidencia de Campos y Tablas Cifradas}
+Se seleccionaron al menos dos campos críticos distribuidos en diferentes ramas del Esquema Entidad-Relación:
+
+\subsection{1. Tabla de Usuarios (\texttt{users})}
+El campo escogido ha sido el Teléfono del usuario (\texttt{phone}). Un dato de contacto altamente sensible.
+\begin{itemize}
+    \item \textbf{Interceptor de Almacenamiento:} Durante la manipulación del Perfil, en el fichero \texttt{api/profile/route.ts}, se recibe el número plano (P.ej. $0912345678$) y se inyecta por nuestra utilidad criptográfica antes del mapeo SQL (\texttt{UPDATE users SET phone = \$1...}).
+    \item \textbf{Evidencia en SQL:} Al realizar una consulta pura \texttt{SELECT phone FROM users;}, el retorno ya no devuelve números, sino el formato compuesto: \textit{IV : AuthTag : EncryptedPayload} en formato Base16/Hex (ej. \texttt{51a89c...:a7bc...:f2a1...}).
+\end{itemize}
+
+\subsection{2. Tabla de Pedidos (\texttt{orders})}
+El campo escogido es las Notas del pedido (\texttt{notes}), las cuales pueden contener instrucciones precisas sobre entregas domiciliarias.
+\begin{itemize}
+    \item \textbf{Interceptor de Almacenamiento:} Durante la generación del Checkout, nuestro módulo invoca al patrón repositorio \texttt{createOrder()}, atrapando el campo de las notas previas al INSERT y cifrándolas.
+    \item \textbf{Interceptor de Descifrado:} Los controladores de recuperación para el panel Administrativo o visualización de pedidos en el Frontend transitan por un bucle iterativo de intercepción:  \texttt{order.notes = decryptData(order.notes)}, permitiendo nuevamente al FrontEnd imprimir texto plano de forma transparente.
+\end{itemize}
+
+\section{Conclusión Operativa}
+Ambos campos satisfacen su naturaleza criptográfica aislando por completo la información de cualquier ente con visibilidad únicamente a los gestores del sistema de base de datos. Ningún DBA o posible vector de inyección intruso, carente de los permisos a los Secretos del servidor Node.js, tendría la capacidad matemática factible de interpretar la información volcada.
+
+\end{document}

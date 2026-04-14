@@ -1,0 +1,90 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+\usepackage{hyperref}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+
+% Definición de colores corporativos
+\definecolor{primary}{RGB}{0, 77, 128}
+\definecolor{darkgray}{RGB}{64, 64, 64}
+
+% Formato de los títulos
+\titleformat{\section}{\Large\bfseries\color{primary}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{primary!80}}{\thesubsection}{1em}{}
+
+\title{
+    \vspace{2cm}
+    \Huge \textbf{Documento de Requisitos de Seguridad} \\
+    \vspace{0.5cm}
+    \Large \textit{Plataforma E-Commerce de Hardware}
+}
+\author{Departamento de Desarrollo y Ciberseguridad}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\newpage
+
+\tableofcontents
+\newpage
+
+\section{Introducción y Alcance}
+El presente documento tiene como objetivo principal definir y estandarizar los requisitos de seguridad informática obligatorios para el sistema E-Commerce. Garantizar la integridad, disponibilidad y confidencialidad de la información de los clientes (incluyendo datos personales, historiales de pedidos e información de facturación) es una prioridad ineludible e imperativa. 
+
+El alcance de estas normativas aplica a la totalidad de la arquitectura moderna construida sobre el framework \textbf{Next.js}, el gestor \textbf{Prisma ORM} y el motor de base de datos relacional \textbf{PostgreSQL}.
+
+\section{Metodología Utilizada}
+La estructuración y definición de estos requisitos se amparan estrictamente en la metodología proporcionada por el \textbf{OWASP (Open-Source Web Application Security Project)}, la organización global más respetada en la definición de estándares de seguridad para aplicaciones web.
+
+Específicamente, este proyecto adopta como espina dorsal el \textbf{OWASP ASVS (Application Security Verification Standard) versión 4.0}. Se implementan controles correspondientes al:
+\begin{itemize}
+    \item \textbf{Nivel 1}: Aplicable y obligatorio para controles de seguridad en todo tipo de software contemporáneo.
+    \item \textbf{Nivel 2}: Aplicable a aplicaciones que procesan transacciones valiosas B2B/B2C, información sensible y registros de pagos financieros.
+\end{itemize}
+Asimismo, se garantiza la total mitigación de los riesgos críticos vigentes y tipificados en el informe \textbf{OWASP Top 10}.
+
+\section{Requisitos de Seguridad por Dominio (ASVS)}
+
+\subsection{Autenticación y Gestión de Sesiones (V2 y V3)}
+\begin{itemize}
+    \item \textbf{REQ-AUTH-01:} El sistema debe utilizar funciones modernas de derivación de claves criptográficas (\textit{Key Derivation Functions}) como \texttt{bcrypt} mediante un \textit{salt randomizado} paramétrico para el almacenamiento irreversible de credenciales y contraseñas de los usuarios.
+    \item \textbf{REQ-AUTH-02:} El ciclo de vida y control de las sesiones debe manejarse de forma exclusiva mediante cookies seguras que contengan los atributos obligatorios \texttt{HttpOnly}, \texttt{Secure} y el flag \texttt{SameSite=Lax} (o \texttt{Strict}), delegando su ciclo a librerías especializadas (\textit{NextAuth.js}).
+    \item \textbf{REQ-AUTH-03:} El sistema debe invalidar la validez del token de sesión de forma persistente, tanto desde la visualización del cliente como en los registros del servidor, tras una petición de cierre de sesión.
+\end{itemize}
+
+\subsection{Control de Acceso (V4)}
+\begin{itemize}
+    \item \textbf{REQ-ACC-01:} Implementar un Control de Acceso Basado en Roles (RBAC) manteniendo una rigurosa separación de entornos autorizados mediante el uso de interceptores o *middleware* (Roles: \texttt{ADMIN}, \texttt{AUDITOR} y \texttt{CLIENT}).
+    \item \textbf{REQ-ACC-02:} El estado de autorización y verificación de permisos nunca debe confiarse en el Frontend. Todos los privilegios administrativos deben ser refrendados exhaustivamente a nivel de \textit{Controllers, API Routes} y \textit{Server Actions}.
+\end{itemize}
+
+\subsection{Validación de Datos y Protección contra Inyecciones (V5)}
+\begin{itemize}
+    \item \textbf{REQ-VAL-01:} Toda entrada recibida por el usuario (formularios HTML, URL *queries*, cuerpo de peticiones JSON) debe ser filtrada y validada en el Backend recurriendo a esquemas estáticos fuertemente tipados (p. ej. validaciones con \textit{Zod}).
+    \item \textbf{REQ-VAL-02:} Es obligatorio operar toda transacción de base relacional nativa a través de \textit{Prisma ORM}, garantizando la parametrización intrínseca de los valores, suprimiendo ataques por inyección de código SQL (\textit{SQLi}).
+    \item \textbf{REQ-VAL-03:} Sanear proactivamente los contenidos y textos dinámicos generados por los usuarios (como foros o evaluaciones de productos) para imposibilitar ataques \textit{Cross-Site Scripting (XSS)}.
+\end{itemize}
+
+\subsection{Infraestructura y Protección de Datos (V7 y V9)}
+\begin{itemize}
+    \item \textbf{REQ-DAT-01:} Bloquear transmisiones planas e imponer la resolución forzosa del protocolo \texttt{HTTPS/TLS} en todo el tráfico público del entorno de despliegue principal.
+    \item \textbf{REQ-DAT-02:} Reforzar las cabeceras HTTP de respuesta perimetral inyectando reglas estrictas para el protocolo: \textit{Content-Security-Policy (CSP), Strict-Transport-Security (HSTS), X-Frame-Options (DENY)} y \textit{X-Content-Type-Options (nosniff)}.
+\end{itemize}
+
+\subsection{Auditoría, Logging y Restricciones Críticas (V8)}
+\begin{itemize}
+    \item \textbf{REQ-LOG-01:} Registrar cualquier mutación administrativa o transacción delicada en el área de administración, persiguiendo su inmutabilidad en un archivo central \texttt{audit\_logs} que estampe información del: evento, entidad, timestamp, IP mitigada, origen de usuario y valores resultantes y antecedentes.
+    \item \textbf{REQ-LOG-02:} Configurar estrategias en capa 7 perimetrales de Estrangulamiento de Frecuencia (\textit{Rate Limiting}) con objeto de limitar peticiones volumétricas inusuales, previniendo abejas de reconocimiento indiscriminado (fuerza bruta de contraseñas y denegaciones de servicio ligeras - DoS).
+\end{itemize}
+
+\section{Conclusión}
+El acatamiento e implementación estricta del conjunto de directrices enumeradas en este documento faculta a la aplicación E-Commerce a sostener operaciones diarias superando con creces la barrera de resiliencia frente a asedios convencionales descritos por OWASP. Estos requisitos permanecerán como el cimiento contractual innegociable de cada revisión de código y nuevo despliegue en producción de nuestro núcleo de software.
+
+\end{document}
